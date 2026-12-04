@@ -109,6 +109,26 @@ function buildEndSlots() {
   return slots;
 }
 
+let _canTransitionDisplay;
+function canTransitionDisplay() {
+  if (_canTransitionDisplay !== undefined) return _canTransitionDisplay;
+  if (!window.CSS?.supports?.("transition-behavior", "allow-discrete") || !document.body) {
+    return false;
+  }
+  const probe = document.createElement("div");
+  probe.style.cssText = "transition: display 1s allow-discrete !important; display: block;";
+  document.body.appendChild(probe);
+  getComputedStyle(probe).display;
+  probe.style.display = "none";
+  _canTransitionDisplay = getComputedStyle(probe).display === "block";
+  probe.remove();
+  return _canTransitionDisplay;
+}
+
+function supportsTopLayerExit() {
+  return Boolean(window.CSS?.supports?.("overlay", "auto") && canTransitionDisplay());
+}
+
 class FadeDialogElement extends HTMLElement {
   constructor() {
     super();
@@ -117,6 +137,13 @@ class FadeDialogElement extends HTMLElement {
     this._tipTimers = new WeakMap();
     this._endSlots = [];
     this._pending = null;
+    this._pushedHistory = false;
+    this._onPopState = () => {
+      if (this._pushedHistory && this._dialog?.open) {
+        this._pushedHistory = false;
+        this._closeDialog();
+      }
+    };
     this._state = {
       bEnabled: false,
       bValue: 0,
@@ -165,6 +192,34 @@ class FadeDialogElement extends HTMLElement {
           box-shadow: 0 12px 36px rgba(0, 0, 0, 0.36);
           overflow: auto;
           -webkit-tap-highlight-color: transparent;
+          opacity: 0;
+          transition-property: opacity, transform, display, overlay;
+          transition-duration: 240ms;
+          transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+          transition-behavior: allow-discrete;
+        }
+
+        dialog[open]:not([data-closing]) {
+          opacity: 1;
+        }
+        @starting-style {
+          dialog[open]:not([data-closing]) {
+            opacity: 0;
+          }
+        }
+
+        @media (prefers-reduced-motion: no-preference) {
+          dialog {
+            transform: scale(0.96);
+          }
+          dialog[open]:not([data-closing]) {
+            transform: scale(1);
+          }
+          @starting-style {
+            dialog[open]:not([data-closing]) {
+              transform: scale(0.96);
+            }
+          }
         }
 
         dialog:modal {
@@ -172,9 +227,22 @@ class FadeDialogElement extends HTMLElement {
         }
 
         dialog::backdrop {
-          background: rgba(0, 0, 0, 0.5);
+          background-color: rgba(0, 0, 0, 0);
           overflow: hidden;
           overscroll-behavior: contain;
+          transition-property: background-color, display, overlay;
+          transition-duration: 240ms;
+          transition-timing-function: cubic-bezier(0.2, 0, 0, 1);
+          transition-behavior: allow-discrete;
+        }
+
+        dialog[open]:not([data-closing])::backdrop {
+          background-color: rgba(0, 0, 0, 0.5);
+        }
+        @starting-style {
+          dialog[open]:not([data-closing])::backdrop {
+            background-color: rgba(0, 0, 0, 0);
+          }
         }
 
         @media (max-width: 600px) {
@@ -188,6 +256,30 @@ class FadeDialogElement extends HTMLElement {
             border-left: none;
             border-right: none;
             padding-bottom: env(safe-area-inset-bottom, 0px);
+          }
+        }
+
+        @media (max-width: 600px) and (prefers-reduced-motion: no-preference) {
+          dialog {
+            opacity: 1;
+            transform: translateY(100%);
+          }
+          dialog[open]:not([data-closing]) {
+            opacity: 1;
+            transform: translateY(0);
+          }
+          @starting-style {
+            dialog[open]:not([data-closing]) {
+              opacity: 1;
+              transform: translateY(100%);
+            }
+          }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+          dialog,
+          dialog::backdrop {
+            transition-duration: 100ms;
           }
         }
 
@@ -687,12 +779,14 @@ class FadeDialogElement extends HTMLElement {
           padding-top: 2px;
         }
         .btn-stop {
-          flex: 1;
+          flex: 0 0 auto;
+          min-width: 82px;
           border: 1px solid var(--fd-border);
           border-radius: 999px;
-          padding: 11px 12px;
+          padding: 11px 16px;
           font-size: 13px;
           font-weight: 600;
+          white-space: nowrap;
           background: var(--fd-subtle);
           color: var(--fd-muted);
           cursor: pointer;
@@ -708,13 +802,17 @@ class FadeDialogElement extends HTMLElement {
           background: color-mix(in srgb, var(--fd-danger) 10%, transparent);
         }
         .btn-run {
-          flex: 1.65;
+          flex: 1;
+          min-width: 0;
           border: none;
           border-radius: 999px;
           padding: 11px 14px;
           font-size: 13px;
           font-weight: 600;
           font-variant-numeric: tabular-nums;
+          white-space: nowrap;
+          overflow: hidden;
+          text-overflow: ellipsis;
           background: var(--fd-accent);
           color: #1c1917;
           cursor: pointer;
@@ -765,8 +863,6 @@ class FadeDialogElement extends HTMLElement {
             </div>
             <div class="ticks">
               <button type="button" class="tick-btn" data-b="0">Off (0%)</button>
-              <button type="button" class="tick-btn" data-b="25">25%</button>
-              <button type="button" class="tick-btn" data-b="50">50%</button>
               <button type="button" class="tick-btn" data-b="100">100%</button>
             </div>
           </div>
@@ -883,16 +979,28 @@ class FadeDialogElement extends HTMLElement {
         pressedOutside = outside(e);
       });
       dialog.addEventListener("pointerup", (e) => {
-        if (pressedOutside && outside(e)) dialog.close();
+        if (pressedOutside && outside(e)) this._closeDialog();
       });
     }
 
-    dialog.addEventListener("close", () => {
-      dialog.returnValue = "";
-      this._stopTick();
+    // Route native close requests (Esc, closedby light dismiss) through _closeDialog so exit animates everywhere.
+    dialog.addEventListener("cancel", (e) => {
+      e.preventDefault();
+      this._closeDialog();
     });
 
-    this._el("fd-close").addEventListener("click", () => dialog.close());
+    dialog.addEventListener("close", () => {
+      dialog.removeAttribute("data-closing");
+      dialog.returnValue = "";
+      this._stopTick();
+      window.removeEventListener("popstate", this._onPopState);
+      if (this._pushedHistory) {
+        this._pushedHistory = false;
+        history.back();
+      }
+    });
+
+    this._el("fd-close").addEventListener("click", () => this._closeDialog());
 
     // Brightness
     this._el("fd-b-slider").addEventListener("input", (e) => {
@@ -1023,8 +1131,34 @@ class FadeDialogElement extends HTMLElement {
     this._el("fd-icon").setAttribute("icon", cfg.icon || live.icon || "mdi:transition");
 
     this._render();
-    if (!this._dialog.open) this._dialog.showModal();
+    this._dialog.removeAttribute("data-closing");
+    if (!this._dialog.open) {
+      this._dialog.showModal();
+      if (!this._pushedHistory) {
+        history.pushState({ ...(history.state || {}), fadeDialog: true }, "");
+        this._pushedHistory = true;
+      }
+      window.addEventListener("popstate", this._onPopState);
+    }
     this._startTick();
+  }
+
+  async _closeDialog() {
+    const dialog = this._dialog;
+    if (!dialog.open || dialog.hasAttribute("data-closing")) return;
+    if (!supportsTopLayerExit()) {
+      dialog.setAttribute("data-closing", "");
+      const animations = dialog.getAnimations({ subtree: true });
+      if (animations.length > 0) {
+        await Promise.race([
+          Promise.allSettled(animations.map((a) => a.finished)),
+          new Promise((r) => setTimeout(r, 400)),
+        ]);
+      }
+      if (!dialog.hasAttribute("data-closing")) return;
+      dialog.removeAttribute("data-closing");
+    }
+    if (dialog.open) dialog.close();
   }
 
   _startTick() {
@@ -1188,7 +1322,7 @@ class FadeDialogElement extends HTMLElement {
     runBtn.disabled = !hasTarget;
 
     if (!hasTarget) {
-      runBtn.textContent = st.ksEnabled ? "Pick brightness or target colour" : "Pick a target";
+      runBtn.textContent = "Pick a target";
       return;
     }
 
@@ -1199,8 +1333,9 @@ class FadeDialogElement extends HTMLElement {
 
     const slot = this._currentEndSlot();
     const durLabel =
-      st.timerMode === "end" && slot ? `by ${slot.label}` : formatShortDur(this._activeDurationSec());
-    runBtn.textContent = isRunning ? `Restart · ${parts.join(" & ")} · ${durLabel}` : `Fade → ${parts.join(" & ")} · ${durLabel}`;
+      st.timerMode === "end" && slot ? slot.label : formatShortDur(this._activeDurationSec());
+    const verb = isRunning ? "Restart" : "Fade";
+    runBtn.textContent = `${verb} · ${parts.join(", ")} · ${durLabel}`;
   }
 
   _render() {
@@ -1361,7 +1496,7 @@ class FadeDialogElement extends HTMLElement {
     hass.callService("script", scriptName, data);
 
     if (duration === 0) {
-      this._dialog.close();
+      this._closeDialog();
     } else {
       this._renderLive();
     }
