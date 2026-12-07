@@ -13,7 +13,7 @@
 #   skopeo inspect --format '{{.Digest}}' docker://<registry>/<repo>:<tag>
 {
   # renovate: datasource=docker depName=ghcr.io/home-assistant/home-assistant
-  homeassistant = "ghcr.io/home-assistant/home-assistant:2026.10.4@sha256:23f4dfbb69ce76315dbc4de7915504f1c2dcecd7ca2648113a493a385972e133";
+  homeassistant = "ghcr.io/home-assistant/home-assistant:2026.12.0@sha256:c9919da0a62f34530d1c640e15c4ec145e86360e22c30d6c55fb59304824f6b6";
 
   # renovate: datasource=docker depName=eclipse-mosquitto
   mosquitto = "eclipse-mosquitto:2.0.22@sha256:09b62ff32c2e7b64d4b431b9a89236073289b68db273de2b089edeb9b0d92b5c";
