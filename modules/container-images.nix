@@ -13,7 +13,7 @@
 #   skopeo inspect --format '{{.Digest}}' docker://<registry>/<repo>:<tag>
 {
   # renovate: datasource=docker depName=ghcr.io/home-assistant/home-assistant
-  homeassistant = "ghcr.io/home-assistant/home-assistant:2026.12.2@sha256:03c0f60f78b6957be16883a996aca11ba3b8bb9cdde4110e6f926a85cdcb2c6d";
+  homeassistant = "ghcr.io/home-assistant/home-assistant:2026.12.3@sha256:fa89e5dd48140095bf5294949a4c8fdf5fd1bcf25bd2ef5b94638a68a140bbae";
 
   # renovate: datasource=docker depName=eclipse-mosquitto
   mosquitto = "eclipse-mosquitto:2.0.23@sha256:6a332cc7a8dbe011cbc076180cbb76b37c6f0f55809682ea08e7980ef0112ad9";
@@ -22,13 +22,13 @@
   zigbee2mqtt = "ghcr.io/koenkk/zigbee2mqtt:2.14.4@sha256:c8148d9f81561af71078b4d74515911748366c32ca6e8a722923b6d2e53ec76a";
 
   # renovate: datasource=docker depName=nodered/node-red
-  node-red = "nodered/node-red:4.1.18-22@sha256:8a6be131ef9adc4283bbac0c03429db071c52154c11db011773c6cfe26608f98";
+  node-red = "nodered/node-red:4.1.20-22@sha256:6c7aea149589cd85a8833b4e13fc4faf8582c60be700392b0cc43b5cd4ea63ca";
 
   # renovate: datasource=docker depName=ghcr.io/riddix/home-assistant-matter-hub
-  home-assistant-matter-hub = "ghcr.io/riddix/home-assistant-matter-hub:2.1.1@sha256:eb094708432a0b1c0acb81954bca0214bbfb762ea0329f5d682c2c1edc910ab7";
+  home-assistant-matter-hub = "ghcr.io/riddix/home-assistant-matter-hub:2.1.2@sha256:ae694110c3687dbd937342cdc9a929c687d7d05fad668ab550c6637aad2388b9";
 
   # renovate: datasource=docker depName=ghcr.io/matter-js/matterjs-server
-  matter-server = "ghcr.io/matter-js/matterjs-server:1.6.1@sha256:5591f9f65926ca4b13b34cfd9c9888cb9d9ee9f147fe0b04c8e025cbeeee0eb7";
+  matter-server = "ghcr.io/matter-js/matterjs-server:1.6.2@sha256:586a52ccca1f6818f852751c0df6668a5111fc25384bb24478a27b566b994dbb";
 
   # renovate: datasource=docker depName=rhasspy/wyoming-speech-to-phrase
   speech-to-phrase = "rhasspy/wyoming-speech-to-phrase:1.4.3@sha256:e532f0dbc6b21285c4c784212003865b9167041927328a767cb0beb1a0beaa20";
